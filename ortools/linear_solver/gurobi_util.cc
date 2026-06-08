@@ -45,11 +45,20 @@ absl::StatusOr<GRBenv*> GetGurobiEnv() {
 
   OR_RETURN_IF_ERROR(LoadGurobiDynamicLibrary({}));
 
-  if (GRBloadenv(&env, nullptr) != 0 || env == nullptr) {
+  if (GRBemptyenv(&env) != 0 || env == nullptr) {
+    return absl::FailedPreconditionError("Could not create empty Gurobi environment.");
+  }
+
+  // Disable logging to console by default so it behaves like GRBloadenv(&env, nullptr)
+  GRBsetintparam(env, "OutputFlag", 0);
+
+  if (GRBstartenv(env) != 0) {
+    std::string err = GRBgeterrormsg(env);
+    GRBfreeenv(env);
     return absl::FailedPreconditionError(
-        absl::StrCat("Found the Gurobi shared library, but could not create "
-                     "Gurobi environment: is Gurobi licensed on this machine?",
-                     GRBgeterrormsg(env)));
+        absl::StrCat("Found the Gurobi shared library, but could not start "
+                     "Gurobi environment: is Gurobi licensed on this machine? ",
+                     err));
   }
 
   return env;

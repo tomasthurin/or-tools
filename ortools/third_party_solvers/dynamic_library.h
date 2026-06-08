@@ -33,6 +33,31 @@ class DynamicLibrary {
  public:
   DynamicLibrary() : library_handle_(nullptr) {}
 
+  DynamicLibrary(const DynamicLibrary&) = delete;
+  DynamicLibrary& operator=(const DynamicLibrary&) = delete;
+
+  DynamicLibrary(DynamicLibrary&& other) noexcept
+      : library_handle_(other.library_handle_),
+        library_name_(std::move(other.library_name_)) {
+    other.library_handle_ = nullptr;
+  }
+
+  DynamicLibrary& operator=(DynamicLibrary&& other) noexcept {
+    if (this != &other) {
+      if (library_handle_ != nullptr) {
+#if defined(_MSC_VER) || defined(__MINGW32__) || defined(__MINGW64__)
+        FreeLibrary(static_cast<HINSTANCE>(library_handle_));
+#elif defined(__GNUC__)
+        dlclose(library_handle_);
+#endif
+      }
+      library_handle_ = other.library_handle_;
+      library_name_ = std::move(other.library_name_);
+      other.library_handle_ = nullptr;
+    }
+    return *this;
+  }
+
   ~DynamicLibrary() {
     if (library_handle_ == nullptr) {
       return;
@@ -88,6 +113,38 @@ class DynamicLibrary {
   void GetFunction(std::function<T>* function,
                    const std::string function_name) {
     GetFunction<T>(function, function_name.c_str());
+  }
+
+  template <typename T>
+  std::function<T> GetFunctionOrNull(const char* function_name) {
+#if defined(_MSC_VER) || defined(__MINGW32__) || defined(__MINGW64__)
+    FARPROC function_address =
+        GetProcAddress(static_cast<HINSTANCE>(library_handle_), function_name);
+#else   // Not Windows.
+    const void* function_address = dlsym(library_handle_, function_name);
+#endif  // MinGW.
+
+    if (function_address == nullptr) {
+      return nullptr;
+    }
+
+    return TypeParser<T>::CreateFunction(function_address);
+  }
+
+  template <typename T>
+  std::function<T> GetFunctionOrNull(const std::string& function_name) {
+    return GetFunctionOrNull<T>(function_name.c_str());
+  }
+
+  template <typename T>
+  void GetFunctionOrNull(std::function<T>* function, const char* function_name) {
+    *function = GetFunctionOrNull<T>(function_name);
+  }
+
+  template <typename T>
+  void GetFunctionOrNull(std::function<T>* function,
+                         const std::string function_name) {
+    GetFunctionOrNull<T>(function, function_name.c_str());
   }
 
  private:

@@ -684,7 +684,39 @@ void GurobiInterface::Reset() {
   //
   // TODO - b/328604189: Fix logging issue upstream, switch to a different API
   // for copying parameters, or avoid calling Reset() in more places.
-  CheckedGurobiCall(GRBcopyparams(GRBgetenv(model_), GRBgetenv(old_model)));
+  if (old_model != nullptr) {
+    if (GRBcopyparams != nullptr) {
+      CheckedGurobiCall(GRBcopyparams(GRBgetenv(model_), GRBgetenv(old_model)));
+    } else {
+      GRBenv* dest = GRBgetenv(model_);
+      GRBenv* src = GRBgetenv(old_model);
+      if (src != nullptr && dest != nullptr) {
+        int num_params = GRBgetnumparams(src);
+        for (int i = 0; i < num_params; ++i) {
+          char* paramname = nullptr;
+          if (GRBgetparamname(src, i, &paramname) == 0 && paramname != nullptr) {
+            const int paramtype = GRBgetparamtype(src, paramname);
+            if (paramtype == 1) {
+              int val;
+              if (GRBgetintparam(src, paramname, &val) == 0) {
+                GRBsetintparam(dest, paramname, val);
+              }
+            } else if (paramtype == 2) {
+              double val;
+              if (GRBgetdblparam(src, paramname, &val) == 0) {
+                GRBsetdblparam(dest, paramname, val);
+              }
+            } else if (paramtype == 3) {
+              char val[1024];
+              if (GRBgetstrparam(src, paramname, val) == 0) {
+                GRBsetstrparam(dest, paramname, val);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 
   CheckedGurobiCall(GRBfreemodel(old_model));
   old_model = nullptr;

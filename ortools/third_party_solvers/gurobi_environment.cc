@@ -310,7 +310,7 @@ void LoadGurobiFunctions(DynamicLibrary* gurobi_dynamic_library) {
   gurobi_dynamic_library->GetFunction(&GRBsetdblparam, "GRBsetdblparam");
   gurobi_dynamic_library->GetFunction(&GRBsetstrparam, "GRBsetstrparam");
   gurobi_dynamic_library->GetFunction(&GRBresetparams, "GRBresetparams");
-  gurobi_dynamic_library->GetFunction(&GRBcopyparams, "GRBcopyparams");
+  gurobi_dynamic_library->GetFunctionOrNull(&GRBcopyparams, "GRBcopyparams");
   gurobi_dynamic_library->GetFunction(&GRBloadenv, "GRBloadenv");
   gurobi_dynamic_library->GetFunction(&GRBstartenv, "GRBstartenv");
   gurobi_dynamic_library->GetFunction(&GRBemptyenv, "GRBemptyenv");
